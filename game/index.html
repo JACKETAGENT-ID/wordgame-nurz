@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8A%3C/text%3E%3C/svg%3E">
+<title>Tidewords — words from the tide</title>
+<style>
+  :root {
+    --sand: #f2e3c6; --sand-dark: #e0c99a; --sea: #0e7c86; --sea-deep: #0a5a66;
+    --foam: #eafaf7; --ink: #20303a; --coral: #e8734a; --gold: #f2b705;
+    --tile: #fff8e7; --tile-old: #e8d5a8; --tile-pick: #ffd166;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: linear-gradient(180deg, #bfe8ef 0%, #8fd0dd 34%, #f2e3c6 34.2%, #ecd9ae 100%); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { max-width: 1180px; margin: 0 auto; padding: 14px 18px 20px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 44px; letter-spacing: 2px; color: #0a4a56; text-shadow: 0 2px 0 rgba(255,255,255,.6); }
+  h1 .wave { font-size: 34px; }
+  .tagline { font-size: 17px; color: #14525e; font-style: italic; }
+  #hud { margin-left: auto; display: flex; gap: 10px; }
+  .stat { background: rgba(255,255,255,.85); border: 2px solid #0a5a66; border-radius: 12px; padding: 6px 14px; text-align: center; min-width: 104px; }
+  .stat b { display: block; font-size: 26px; color: #0a4a56; }
+  .stat span { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #4a6a72; }
+  #main { display: flex; gap: 18px; margin-top: 12px; align-items: flex-start; }
+  #board-wrap { position: relative; flex: 1 1 640px; }
+  #board { display: grid; grid-template-columns: repeat(6, 1fr); gap: 9px; background: rgba(255,248,231,.55); border: 3px solid #c9a86a; border-radius: 16px; padding: 12px; box-shadow: 0 6px 0 rgba(120,90,40,.25); }
+  .tile { position: relative; aspect-ratio: 1; border: none; border-radius: 12px; background: var(--tile); box-shadow: 0 3px 0 #c9a86a, inset 0 0 0 2px #d9bd85; font-size: 34px; font-weight: 800; color: #20303a; cursor: pointer; transition: transform .08s, background .15s; }
+  .tile:hover { transform: translateY(-2px); background: #fffdf4; }
+  .tile .pts { position: absolute; right: 6px; bottom: 3px; font-size: 13px; font-weight: 700; color: #8a6d2f; }
+  .tile .age { position: absolute; left: 6px; top: 2px; font-size: 15px; font-weight: 800; color: #0e7c86; letter-spacing: 1px; }
+  .tile.old { background: var(--tile-old); }
+  .tile.doomed { background: #f6c9a8; box-shadow: 0 3px 0 #d98a4a, inset 0 0 0 2px #e8734a; }
+  .tile.picked { background: var(--tile-pick); transform: translateY(-3px) scale(1.04); box-shadow: 0 5px 0 #b98a1d, inset 0 0 0 3px #0a5a66; }
+  .tile:disabled { cursor: default; }
+  #tide-note { margin-top: 8px; font-size: 15px; color: #5a4632; background: rgba(255,255,255,.6); border-radius: 10px; padding: 7px 12px; }
+  #side { flex: 0 0 330px; display: flex; flex-direction: column; gap: 12px; }
+  .panel { background: rgba(255,255,255,.88); border: 2px solid #0a5a66; border-radius: 14px; padding: 12px 14px; }
+  .panel h2 { margin: 0 0 6px; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; color: #0a5a66; }
+  #current-word { min-height: 52px; font-size: 34px; font-weight: 800; letter-spacing: 4px; color: #0a4a56; text-align: center; border-bottom: 3px dashed #c9a86a; padding-bottom: 4px; }
+  #current-word .hint { font-size: 16px; font-weight: 400; letter-spacing: 0; color: #7a8a90; }
+  #word-score { text-align: center; font-size: 15px; color: #5a4632; margin-top: 4px; }
+  .btnrow { display: flex; gap: 8px; margin-top: 10px; }
+  button.action { flex: 1; border: none; border-radius: 10px; padding: 11px 8px; font-size: 17px; font-weight: 800; cursor: pointer; }
+  #submit-btn { background: var(--sea); color: #fff; }
+  #submit-btn:disabled { background: #9db8bd; cursor: default; }
+  #clear-btn { background: #fff; color: #0a5a66; border: 2px solid #0a5a66 !important; }
+  #skip-btn { background: #fff; color: #8a5a2f; border: 2px solid #c9a86a !important; }
+  #chain { font-size: 17px; font-weight: 700; color: #0a5a66; }
+  #chain .on { color: #e8734a; }
+  #history { list-style: none; margin: 6px 0 0; padding: 0; max-height: 132px; overflow: hidden; font-size: 15px; }
+  #history li { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px dotted #c9a86a; }
+  #history li b { letter-spacing: 2px; }
+  #message { min-height: 22px; font-size: 16px; font-weight: 600; color: #14525e; text-align: center; }
+  #float-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .floatpts { position: absolute; font-size: 30px; font-weight: 900; color: #e8734a; text-shadow: 0 2px 0 #fff; animation: rise 1.4s ease-out forwards; }
+  @keyframes rise { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-70px); } }
+  /* How to Play overlay */
+  #howto { position: fixed; inset: 0; background: rgba(10, 74, 86, .55); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  #howto.hidden { display: none; }
+  #howto .card { background: #fff8e7; border: 3px solid #0a5a66; border-radius: 18px; max-width: 620px; width: 92%; padding: 22px 26px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  #howto h2 { margin: 0 0 4px; font-size: 28px; color: #0a4a56; }
+  #howto h3 { margin: 14px 0 4px; font-size: 16px; color: #0e7c86; text-transform: uppercase; letter-spacing: 1px; }
+  #howto p, #howto li { font-size: 16px; line-height: 1.45; }
+  #howto ul { margin: 4px 0; padding-left: 22px; }
+  #howto .close { margin-top: 14px; width: 100%; border: none; border-radius: 10px; background: var(--sea); color: #fff; font-size: 18px; font-weight: 800; padding: 12px; cursor: pointer; }
+  #howto-btn { background: #fff; color: #0a5a66; border: 2px solid #0a5a66; border-radius: 10px; font-size: 15px; font-weight: 800; padding: 8px 12px; cursor: pointer; }
+  #end { position: fixed; inset: 0; background: rgba(10, 74, 86, .55); display: flex; align-items: center; justify-content: center; z-index: 20; text-align: center; }
+  #end.hidden { display: none; }
+  #end .card { background: #fff8e7; border: 3px solid #0a5a66; border-radius: 18px; max-width: 520px; width: 92%; padding: 24px 28px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  #end h2 { font-size: 30px; margin: 0 0 4px; color: #0a4a56; }
+  #end .big { font-size: 52px; font-weight: 900; color: #e8734a; }
+  #end p { font-size: 16px; margin: 6px 0; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 900px) { #main { flex-direction: column; } #side { flex-basis: auto; width: 100%; } h1 { font-size: 34px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><span class="wave">🌊</span> TIDEWORDS</h1>
+    <span class="tagline">words from the tide — build words before the sea takes the letters back</span>
+    <div id="hud">
+      <div class="stat"><b id="score">0</b><span>Score</span></div>
+      <div class="stat"><b id="wave">1 / 10</b><span>Wave</span></div>
+      <div class="stat"><b id="best">0</b><span>Best</span></div>
+    </div>
+  </header>
+  <div id="main">
+    <div id="board-wrap">
+      <div id="board" aria-label="Letter board"></div>
+      <div id="float-layer"></div>
+      <div id="tide-note">🌊 Each wave the tide brings <b>3 new letters</b> and washes away the <b>3 oldest</b> (orange). Use them before they are gone!</div>
+    </div>
+    <div id="side">
+      <div class="panel">
+        <h2>Your word</h2>
+        <div id="current-word"><span class="hint">Click letters or type</span></div>
+        <div id="word-score"></div>
+        <div class="btnrow">
+          <button class="action" id="submit-btn" disabled>✔ Submit word</button>
+          <button class="action" id="clear-btn">✕ Clear</button>
+        </div>
+        <div class="btnrow">
+          <button class="action" id="skip-btn">Pass this wave (no word)</button>
+          <button class="action" id="howto-btn" style="flex:0 0 auto">? How to play</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Chain &amp; words</h2>
+        <div id="chain">🔗 Chain: — <span>start a word with the last letter of your previous word for ×2</span></div>
+        <ul id="history"></ul>
+      </div>
+      <div class="panel"><div id="message">Welcome to the shore. The tide is in — build your first word!</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="hidden" id="end">
+  <div class="card">
+    <h2>🏖️ The tide goes out</h2>
+    <div class="big" id="final-score">0</div>
+    <p id="final-words"></p>
+    <p id="final-rank"></p>
+    <div class="btnrow"><button class="action" id="again-btn" style="background:var(--sea);color:#fff">↻ Play again</button></div>
+  </div>
+</div>
+
+<div id="howto">
+  <div class="card">
+    <h2>🌊 How to play Tidewords</h2>
+    <p><b>The tide brings the letters — and takes them away.</b> A 6×6 board of letters sits on the sand. Every wave, the sea washes in <b>3 new letters</b> and carries off the <b>3 oldest</b> (marked orange). Words you do not build in time are lost to the sea.</p>
+    <h3>Build a word</h3>
+    <ul>
+      <li>Click tiles in any order, or type on your keyboard — each tile can be used once per word.</li>
+      <li>A word needs at least <b>3 letters</b> and must be a real English word. Press <b>Submit</b> (or Enter).</li>
+      <li><b>Backspace</b> removes the last letter, <b>Esc</b> clears the word.</li>
+    </ul>
+    <h3>Score</h3>
+    <ul>
+      <li>Each letter is worth points by rarity: common letters 1, rare letters up to 10 (Q and Z are worth 10).</li>
+      <li>Word score = letter points × (word length − 2). Longer words pay much more.</li>
+      <li><b>🔗 Chain bonus:</b> start your word with the last letter of your previous word and the whole word scores <b>×2</b>.</li>
+    </ul>
+    <h3>The twist</h3>
+    <ul>
+      <li>You get <b>one word per wave</b> and there are <b>10 waves</b>. After each word (or a pass) the tide rolls: 3 oldest letters wash away, 3 fresh ones wash in.</li>
+      <li>Plan ahead: a great word built from doomed letters beats a safe word — but a word you never submit scores nothing.</li>
+    </ul>
+    <button class="close" id="howto-close">Start playing →</button>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
